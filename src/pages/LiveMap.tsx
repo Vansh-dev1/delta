@@ -51,6 +51,14 @@ export default function LiveMapPage() {
     });
   }, [incidents.data, severityFilter, statusFilter, typeFilter]);
 
+  const mapIncidents = React.useMemo(
+    () =>
+      filteredIncidents.filter(
+        (incident) => Number.isFinite(incident.latitude) && Number.isFinite(incident.longitude),
+      ),
+    [filteredIncidents],
+  );
+
   const selectedIncident = filteredIncidents.find((item) => item.id === selectedId) ?? filteredIncidents[0];
   const availableVolunteers = (volunteers.data ?? []).filter((item) => item.availability === "available");
 
@@ -111,7 +119,7 @@ export default function LiveMapPage() {
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
 
-              {filteredIncidents.map((incident) => {
+              {mapIncidents.map((incident) => {
                 const isSelected = selectedIncident?.id === incident.id;
                 const color = severityColor[incident.severity];
 
