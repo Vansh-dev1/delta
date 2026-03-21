@@ -33,7 +33,7 @@ const ScrollToTop = () => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
 
     const appScrollRoot = document.querySelector<HTMLElement>(".ops-scroll-root");
-    if (appScrollRoot) {
+    if (appScrollRoot && appScrollRoot.scrollHeight > appScrollRoot.clientHeight) {
       appScrollRoot.scrollTop = 0;
     }
   }, [pathname]);
