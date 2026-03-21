@@ -15,39 +15,39 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  calculatePriorityScore,
-  gujaratDistricts,
-  incidentTypeOptions,
-  reportIncidentSchema,
-  ReportIncidentValues,
-  severityLabel,
-} from "@/lib/civrescue";
+import { toast } from "@/components/ui/use-toast";
+import { incidentTypeOptions, reportIncidentSchema, ReportIncidentValues } from "@/lib/civrescue";
 
 export default function ReportIncidentPage() {
   const { createIncident } = useCivRescue();
   const form = useForm<ReportIncidentValues>({
     resolver: zodResolver(reportIncidentSchema),
     defaultValues: {
-      title: "",
-      incidentType: "Flood",
-      severity: "medium",
-      district: "Ahmedabad",
-      affectedEstimate: 0,
-      reporterName: "",
-      reporterPhone: "",
+      emergencyType: "Flood",
+      location: "",
       description: "",
-      triageNotes: "",
+      affectedEstimate: 0,
+      reporterPhone: "",
     },
   });
 
-  const severity = form.watch("severity");
-  const affectedEstimate = Number(form.watch("affectedEstimate") || 0);
-  const score = calculatePriorityScore({ severity, affectedEstimate });
-
   const onSubmit = (values: ReportIncidentValues) => {
     createIncident.mutate(values, {
-      onSuccess: () => form.reset({ ...values, title: "", description: "", triageNotes: "" }),
+      onSuccess: () =>
+        form.reset({
+          emergencyType: values.emergencyType,
+          location: "",
+          description: "",
+          affectedEstimate: 0,
+          reporterPhone: "",
+        }),
+      onError: (error) => {
+        toast({
+          variant: "destructive",
+          title: "Failed to submit incident",
+          description: error instanceof Error ? error.message : "Please try again.",
+        });
+      },
     });
   };
 
@@ -55,93 +55,63 @@ export default function ReportIncidentPage() {
     <div className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
       <Card className="border-border/80 bg-card/90">
         <CardHeader>
-          <CardTitle className="text-xl">Validated Incident Triage Intake</CardTitle>
+          <CardTitle className="text-xl">Report Emergency Incident</CardTitle>
         </CardHeader>
         <CardContent>
           <Form {...form}>
             <form className="grid gap-4" onSubmit={form.handleSubmit(onSubmit)}>
               <FormField
                 control={form.control}
-                name="title"
+                name="emergencyType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Incident title</FormLabel>
-                    <FormControl><Input {...field} placeholder="e.g. Flash flooding near district hospital" /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div className="grid gap-4 md:grid-cols-3">
-                <FormField
-                  control={form.control}
-                  name="incidentType"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Type</FormLabel>
-                      <Select value={field.value} onValueChange={field.onChange}>
+                    <FormLabel>Emergency type</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
                         <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>
                           {incidentTypeOptions.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
                         </SelectContent>
                       </Select>
-                    </FormItem>
-                  )}
-                />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-                <FormField
-                  control={form.control}
-                  name="severity"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Severity</FormLabel>
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent>
-                          {Object.entries(severityLabel).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </FormItem>
-                  )}
-                />
+              <FormField
+                control={form.control}
+                name="location"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Location</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="e.g. Near Civil Hospital, Ahmedabad" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-                <FormField
-                  control={form.control}
-                  name="district"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>District</FormLabel>
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent>
-                          {gujaratDistricts.map((district) => <SelectItem key={district} value={district}>{district}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl><Textarea {...field} rows={5} /></FormControl>
+                    <FormDescription>Include current impact, hazards, and immediate support needed.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="grid gap-4 md:grid-cols-2">
                 <FormField
                   control={form.control}
                   name="affectedEstimate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Affected estimate</FormLabel>
+                      <FormLabel>People affected</FormLabel>
                       <FormControl><Input {...field} type="number" min={0} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="reporterName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Reporter</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -152,40 +122,17 @@ export default function ReportIncidentPage() {
                   name="reporterPhone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Contact</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
+                      <FormLabel>Reporter phone number</FormLabel>
+                      <FormControl><Input {...field} placeholder="e.g. +91 98765 43210" /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
 
-              <FormField
-                control={form.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Situation details</FormLabel>
-                    <FormControl><Textarea {...field} rows={5} /></FormControl>
-                    <FormDescription>Include current impact, blockers, and immediate needs.</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="triageNotes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Triage notes</FormLabel>
-                    <FormControl><Textarea {...field} rows={3} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <Button type="submit" disabled={createIncident.isPending}>Publish Incident</Button>
+              <Button type="submit" disabled={createIncident.isPending}>
+                {createIncident.isPending ? "Analyzing & Publishing..." : "Publish Incident"}
+              </Button>
             </form>
           </Form>
         </CardContent>
@@ -193,20 +140,19 @@ export default function ReportIncidentPage() {
 
       <Card className="border-border/80 bg-card/90">
         <CardHeader>
-          <CardTitle className="text-xl">Triage Scoring</CardTitle>
+          <CardTitle className="text-xl">AI Triage</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="rounded-lg border border-border bg-muted/20 p-4">
-            <p className="text-xs text-muted-foreground">Current estimated priority</p>
-            <p className="mt-2 text-4xl font-bold text-primary">{score}</p>
-            <p className="text-xs text-muted-foreground">Score is auto-derived from severity and affected population.</p>
-          </div>
-          <ul className="space-y-2 text-sm text-muted-foreground">
-            <li>• 80+ = Immediate dispatch and district escalation</li>
-            <li>• 60–79 = High priority field response</li>
-            <li>• 40–59 = Scheduled tactical response</li>
-            <li>• Below 40 = Monitor and validate updates</li>
+        <CardContent className="space-y-4 text-sm text-muted-foreground">
+          <p>
+            After submission, the backend automatically scores severity from 1 to 5 and suggests a rescue action.
+          </p>
+          <ul className="space-y-2">
+            <li>• Score 1–2 → Low</li>
+            <li>• Score 3 → Medium</li>
+            <li>• Score 4 → High</li>
+            <li>• Score 5 → Critical</li>
           </ul>
+          <p>Incidents are saved with both AI output and your report details.</p>
         </CardContent>
       </Card>
     </div>
