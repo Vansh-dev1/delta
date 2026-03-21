@@ -90,7 +90,7 @@ function ShellFrame() {
               </div>
             </div>
           </header>
-          <main className="ops-grid min-h-[calc(100svh-3.5rem)] p-4 md:p-6">
+          <main className="ops-grid ops-scroll-root min-h-[calc(100svh-3.5rem)] p-4 md:p-6">
             <Outlet />
           </main>
         </SidebarInset>
