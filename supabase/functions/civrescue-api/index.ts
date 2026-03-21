@@ -114,6 +114,7 @@ const baselineVolunteers = [
 
 const baselineIncidents = [
   {
+    incidentId: "CIV-AH401",
     incident_code: "CIV-AH401",
     title: "Urban Flooding Near Sabarmati",
     incident_type: "Flood",
@@ -130,6 +131,7 @@ const baselineIncidents = [
     triage_notes: "Pumps requested and shelter prep started.",
   },
   {
+    incidentId: "CIV-SR188",
     incident_code: "CIV-SR188",
     title: "Industrial Fire Cluster",
     incident_type: "Fire",
@@ -486,8 +488,10 @@ Deno.serve(async (req) => {
       const district = mappedDistrict ?? value.location;
       const districtPoint = mappedDistrict ? districtCoordinates[mappedDistrict] : districtCoordinates.Ahmedabad;
       const ts = nowIso();
+      const code = incidentCode();
       const record = {
-        incident_code: incidentCode(),
+        incidentId: code,
+        incident_code: code,
         title: `${value.emergencyType} at ${value.location}`,
         incident_type: value.emergencyType,
         severity: ai.severity,
