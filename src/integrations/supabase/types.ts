@@ -14,7 +14,150 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      assignments: {
+        Row: {
+          assigned_at: string
+          id: string
+          incident_id: string
+          notes: string | null
+          status: Database["public"]["Enums"]["assignment_status"]
+          updated_at: string
+          volunteer_id: string
+        }
+        Insert: {
+          assigned_at?: string
+          id?: string
+          incident_id: string
+          notes?: string | null
+          status?: Database["public"]["Enums"]["assignment_status"]
+          updated_at?: string
+          volunteer_id: string
+        }
+        Update: {
+          assigned_at?: string
+          id?: string
+          incident_id?: string
+          notes?: string | null
+          status?: Database["public"]["Enums"]["assignment_status"]
+          updated_at?: string
+          volunteer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignments_incident_id_fkey"
+            columns: ["incident_id"]
+            isOneToOne: false
+            referencedRelation: "incidents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignments_volunteer_id_fkey"
+            columns: ["volunteer_id"]
+            isOneToOne: false
+            referencedRelation: "volunteers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      incidents: {
+        Row: {
+          affected_estimate: number
+          created_at: string
+          description: string
+          district: string
+          id: string
+          incident_code: string
+          incident_type: string
+          latitude: number
+          longitude: number
+          priority_score: number
+          reporter_name: string
+          reporter_phone: string
+          severity: Database["public"]["Enums"]["incident_severity"]
+          status: Database["public"]["Enums"]["incident_status"]
+          title: string
+          triage_notes: string | null
+          updated_at: string
+        }
+        Insert: {
+          affected_estimate?: number
+          created_at?: string
+          description: string
+          district: string
+          id?: string
+          incident_code: string
+          incident_type: string
+          latitude: number
+          longitude: number
+          priority_score?: number
+          reporter_name: string
+          reporter_phone: string
+          severity: Database["public"]["Enums"]["incident_severity"]
+          status?: Database["public"]["Enums"]["incident_status"]
+          title: string
+          triage_notes?: string | null
+          updated_at?: string
+        }
+        Update: {
+          affected_estimate?: number
+          created_at?: string
+          description?: string
+          district?: string
+          id?: string
+          incident_code?: string
+          incident_type?: string
+          latitude?: number
+          longitude?: number
+          priority_score?: number
+          reporter_name?: string
+          reporter_phone?: string
+          severity?: Database["public"]["Enums"]["incident_severity"]
+          status?: Database["public"]["Enums"]["incident_status"]
+          title?: string
+          triage_notes?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      volunteers: {
+        Row: {
+          availability: Database["public"]["Enums"]["volunteer_availability"]
+          created_at: string
+          district: string
+          full_name: string
+          id: string
+          last_check_in: string | null
+          phone: string
+          skills: string[]
+          status_note: string | null
+          updated_at: string
+        }
+        Insert: {
+          availability?: Database["public"]["Enums"]["volunteer_availability"]
+          created_at?: string
+          district: string
+          full_name: string
+          id?: string
+          last_check_in?: string | null
+          phone: string
+          skills?: string[]
+          status_note?: string | null
+          updated_at?: string
+        }
+        Update: {
+          availability?: Database["public"]["Enums"]["volunteer_availability"]
+          created_at?: string
+          district?: string
+          full_name?: string
+          id?: string
+          last_check_in?: string | null
+          phone?: string
+          skills?: string[]
+          status_note?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +166,10 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      assignment_status: "assigned" | "en_route" | "on_site" | "completed"
+      incident_severity: "critical" | "high" | "medium" | "low"
+      incident_status: "reported" | "active" | "contained" | "resolved"
+      volunteer_availability: "available" | "busy" | "offline"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +296,11 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      assignment_status: ["assigned", "en_route", "on_site", "completed"],
+      incident_severity: ["critical", "high", "medium", "low"],
+      incident_status: ["reported", "active", "contained", "resolved"],
+      volunteer_availability: ["available", "busy", "offline"],
+    },
   },
 } as const
