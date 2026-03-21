@@ -15,32 +15,26 @@ const assignmentsKey = ["civrescue", "assignments"];
 
 export function useCivRescueData() {
   const queryClient = useQueryClient();
-  const [lastSync, setLastSync] = React.useState<Date | null>(null);
 
   const incidents = useQuery({
     queryKey: incidentsKey,
-    queryFn: async () => {
-      const data = await civrescueApi.getIncidents();
-      setLastSync(new Date());
-      return data as Incident[];
-    },
+    queryFn: () => civrescueApi.getIncidents() as Promise<Incident[]>,
   });
 
   const volunteers = useQuery({
     queryKey: volunteersKey,
-    queryFn: async () => {
-      const data = await civrescueApi.getVolunteers();
-      return data as Volunteer[];
-    },
+    queryFn: () => civrescueApi.getVolunteers() as Promise<Volunteer[]>,
   });
 
   const assignments = useQuery({
     queryKey: assignmentsKey,
-    queryFn: async () => {
-      const data = await civrescueApi.getAssignments();
-      return data as Assignment[];
-    },
+    queryFn: () => civrescueApi.getAssignments() as Promise<Assignment[]>,
   });
+
+  const lastSync = React.useMemo(() => {
+    const latest = Math.max(incidents.dataUpdatedAt || 0, volunteers.dataUpdatedAt || 0, assignments.dataUpdatedAt || 0);
+    return latest > 0 ? new Date(latest) : null;
+  }, [assignments.dataUpdatedAt, incidents.dataUpdatedAt, volunteers.dataUpdatedAt]);
 
   React.useEffect(() => {
     const channel = supabase
@@ -49,26 +43,24 @@ export function useCivRescueData() {
         queryClient.invalidateQueries({ queryKey: incidentsKey });
         queryClient.invalidateQueries({ queryKey: volunteersKey });
         queryClient.invalidateQueries({ queryKey: assignmentsKey });
-        setLastSync(new Date());
       })
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
   }, [queryClient]);
 
   const createIncident = useMutation({
-    mutationFn: async (payload: ReportIncidentValues) => civrescueApi.createIncident(payload),
+    mutationFn: (payload: ReportIncidentValues) => civrescueApi.createIncident(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: incidentsKey });
     },
   });
 
   const createAssignment = useMutation({
-    mutationFn: async ({ incidentId, volunteerId, notes }: { incidentId: string; volunteerId: string; notes?: string }) => {
-      await civrescueApi.createAssignment({ incidentId, volunteerId, notes });
-    },
+    mutationFn: ({ incidentId, volunteerId, notes }: { incidentId: string; volunteerId: string; notes?: string }) =>
+      civrescueApi.createAssignment({ incidentId, volunteerId, notes }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: assignmentsKey });
       queryClient.invalidateQueries({ queryKey: volunteersKey });
@@ -76,17 +68,8 @@ export function useCivRescueData() {
   });
 
   const updateAssignmentStatus = useMutation({
-    mutationFn: async ({
-      assignmentId,
-      status,
-      volunteerId,
-    }: {
-      assignmentId: string;
-      status: Enums<"assignment_status">;
-      volunteerId: string;
-    }) => {
-      await civrescueApi.updateAssignmentStatus({ assignmentId, status, volunteerId });
-    },
+    mutationFn: ({ assignmentId, status, volunteerId }: { assignmentId: string; status: Enums<"assignment_status">; volunteerId: string }) =>
+      civrescueApi.updateAssignmentStatus({ assignmentId, status, volunteerId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: assignmentsKey });
       queryClient.invalidateQueries({ queryKey: volunteersKey });
@@ -94,9 +77,8 @@ export function useCivRescueData() {
   });
 
   const updateIncidentStatus = useMutation({
-    mutationFn: async ({ incidentId, status }: { incidentId: string; status: Enums<"incident_status"> }) => {
-      await civrescueApi.updateIncidentStatus({ incidentId, status });
-    },
+    mutationFn: ({ incidentId, status }: { incidentId: string; status: Enums<"incident_status"> }) =>
+      civrescueApi.updateIncidentStatus({ incidentId, status }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: incidentsKey });
     },
