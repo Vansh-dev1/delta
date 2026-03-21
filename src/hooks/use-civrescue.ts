@@ -23,7 +23,7 @@ const baselineVolunteers = [
   { full_name: "Nirav Shah", phone: "+91 98765 10002", district: "Surat", skills: ["Logistics", "Relief"], availability: "busy" },
   { full_name: "Fatima Memon", phone: "+91 98765 10003", district: "Kutch", skills: ["Evacuation", "Field Ops"], availability: "available" },
   { full_name: "Harsh Trivedi", phone: "+91 98765 10004", district: "Vadodara", skills: ["Comms", "Medical"], availability: "offline" },
-] as const;
+];
 
 const baselineIncidents = [
   {
@@ -58,7 +58,7 @@ const baselineIncidents = [
     description: "Fire spread across two adjacent units with toxic smoke risk.",
     triage_notes: "Immediate cordon advised with medical standby.",
   },
-] as const;
+];
 
 export function useCivRescueData() {
   const queryClient = useQueryClient();
