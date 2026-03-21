@@ -15,7 +15,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { CivRescueProvider, useCivRescue } from "@/components/civrescue/CivRescueProvider";
+import { useCivRescue } from "@/components/civrescue/CivRescueProvider";
 
 const navItems = [
   { title: "Dashboard", url: "/", icon: Activity },
@@ -92,9 +92,5 @@ function ShellFrame() {
 }
 
 export function AppShell() {
-  return (
-    <CivRescueProvider>
-      <ShellFrame />
-    </CivRescueProvider>
-  );
+  return <ShellFrame />;
 }
