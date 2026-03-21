@@ -22,15 +22,16 @@ const actionSchema = z.object({
 });
 
 const createIncidentSchema = z.object({
-  title: z.string().trim().min(5).max(100),
-  incidentType: z.enum(["Flood", "Earthquake", "Cyclone", "Heatwave", "Fire", "Landslide"]),
-  severity: z.enum(["critical", "high", "medium", "low"]),
-  district: z.string().trim().min(2).max(80),
-  affectedEstimate: z.coerce.number().int().min(0).max(500000),
-  reporterName: z.string().trim().min(2).max(80),
-  reporterPhone: z.string().trim().regex(/^[0-9+\-\s]{8,20}$/),
+  emergencyType: z.enum(["Flood", "Earthquake", "Cyclone", "Heatwave", "Fire", "Landslide"]),
+  location: z.string().trim().min(2).max(120),
   description: z.string().trim().min(15).max(1200),
-  triageNotes: z.string().trim().max(400).optional().or(z.literal("")),
+  affectedEstimate: z.coerce.number().int().min(0).max(500000),
+  reporterPhone: z.string().trim().regex(/^[0-9+\-\s]{8,20}$/),
+});
+
+const aiAssessmentSchema = z.object({
+  severity_score: z.coerce.number().int().min(1).max(5),
+  rescue_action: z.string().trim().min(5).max(400),
 });
 
 const createAssignmentSchema = z.object({
@@ -195,8 +196,93 @@ function normalizeIncident(doc: Record<string, unknown>) {
     reporter_phone: String(doc.reporter_phone),
     description: String(doc.description),
     triage_notes: (doc.triage_notes as string | null) ?? null,
+    severity_score: typeof doc.severity_score === "number" ? doc.severity_score : null,
+    rescue_action: (doc.rescue_action as string | null) ?? null,
     created_at: String(doc.created_at),
     updated_at: String(doc.updated_at),
+  };
+}
+
+function scoreToSeverity(score: number): "low" | "medium" | "high" | "critical" {
+  if (score <= 2) return "low";
+  if (score === 3) return "medium";
+  if (score === 4) return "high";
+  return "critical";
+}
+
+function inferDistrict(location: string): string | null {
+  const normalized = location.trim().toLowerCase();
+  const knownDistrict = Object.keys(districtCoordinates).find((district) => normalized.includes(district.toLowerCase()));
+  return knownDistrict ?? null;
+}
+
+function extractJsonObject(rawText: string): unknown {
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    const start = rawText.indexOf("{");
+    const end = rawText.lastIndexOf("}");
+    if (start === -1 || end === -1 || end <= start) {
+      throw new Error("Claude response did not contain valid JSON.");
+    }
+
+    return JSON.parse(rawText.slice(start, end + 1));
+  }
+}
+
+async function scoreIncidentWithClaude(input: z.infer<typeof createIncidentSchema>) {
+  const anthropicApiKey = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!anthropicApiKey) {
+    throw new Error("ANTHROPIC_API_KEY is not configured");
+  }
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": anthropicApiKey,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "claude-3-5-haiku-latest",
+      max_tokens: 220,
+      system:
+        "You are an emergency response triage model. Return only JSON with keys severity_score (1-5 integer) and rescue_action (short operational recommendation).",
+      messages: [
+        {
+          role: "user",
+          content: `Assess this emergency report and return strict JSON only:\n${JSON.stringify(input)}`,
+        },
+      ],
+      temperature: 0.1,
+    }),
+  });
+
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error(`Claude API error (${response.status}): ${details.slice(0, 220)}`);
+  }
+
+  const payload = await response.json();
+  const textBlocks = Array.isArray(payload?.content)
+    ? payload.content.filter((item: { type?: string }) => item?.type === "text")
+    : [];
+  const text = typeof textBlocks[0]?.text === "string" ? textBlocks[0].text : "";
+
+  if (!text) {
+    throw new Error("Claude API returned an empty response.");
+  }
+
+  const parsed = aiAssessmentSchema.safeParse(extractJsonObject(text));
+  if (!parsed.success) {
+    throw new Error("Claude API returned invalid severity/action format.");
+  }
+
+  const score = Math.min(5, Math.max(1, parsed.data.severity_score));
+  return {
+    severityScore: score,
+    rescueAction: parsed.data.rescue_action,
+    severity: scoreToSeverity(score),
   };
 }
 
@@ -360,23 +446,28 @@ Deno.serve(async (req) => {
       }
 
       const value = parsed.data;
-      const districtPoint = districtCoordinates[value.district] ?? districtCoordinates.Ahmedabad;
+      const ai = await scoreIncidentWithClaude(value);
+      const mappedDistrict = inferDistrict(value.location);
+      const district = mappedDistrict ?? value.location;
+      const districtPoint = mappedDistrict ? districtCoordinates[mappedDistrict] : districtCoordinates.Ahmedabad;
       const ts = nowIso();
       const record = {
         incident_code: incidentCode(),
-        title: value.title,
-        incident_type: value.incidentType,
-        severity: value.severity,
+        title: `${value.emergencyType} at ${value.location}`,
+        incident_type: value.emergencyType,
+        severity: ai.severity,
         status: "active",
-        district: value.district,
+        district,
         latitude: districtPoint.lat,
         longitude: districtPoint.lng,
         affected_estimate: value.affectedEstimate,
-        priority_score: priorityScore(value.severity, value.affectedEstimate),
-        reporter_name: value.reporterName,
+        priority_score: priorityScore(ai.severity, value.affectedEstimate),
+        reporter_name: "Public Reporter",
         reporter_phone: value.reporterPhone,
         description: value.description,
-        triage_notes: value.triageNotes || null,
+        triage_notes: ai.rescueAction,
+        severity_score: ai.severityScore,
+        rescue_action: ai.rescueAction,
         created_at: ts,
         updated_at: ts,
       };
