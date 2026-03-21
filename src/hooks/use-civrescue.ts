@@ -15,7 +15,6 @@ const assignmentsKey = ["civrescue", "assignments"];
 
 export function useCivRescueData() {
   const queryClient = useQueryClient();
-  const hotReloadHookAlignmentRef = React.useRef(false);
   const [lastSync, setLastSync] = React.useState<Date | null>(null);
 
   const incidents = useQuery({
@@ -44,8 +43,6 @@ export function useCivRescueData() {
   });
 
   React.useEffect(() => {
-    hotReloadHookAlignmentRef.current = true;
-
     const channel = supabase
       .channel("civrescue-live")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "civrescue_events" }, () => {
