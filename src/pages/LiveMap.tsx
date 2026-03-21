@@ -6,16 +6,26 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
+import { Enums } from "@/integrations/supabase/types";
 
 const latMin = 20;
 const latMax = 24.8;
 const lngMin = 68;
 const lngMax = 74.5;
 
-const coordToUi = (lat: number, lng: number) => ({
-  left: `${((lng - lngMin) / (lngMax - lngMin)) * 100}%`,
-  top: `${100 - ((lat - latMin) / (latMax - latMin)) * 100}%`,
-});
+const gujaratCenter: [number, number] = [22.2587, 71.1924];
+const gujaratBounds: [[number, number], [number, number]] = [
+  [latMin, lngMin],
+  [latMax, lngMax],
+];
+
+const severityColor: Record<Enums<"incident_severity">, string> = {
+  critical: "hsl(var(--severity-critical))",
+  high: "hsl(var(--severity-high))",
+  medium: "hsl(var(--severity-medium))",
+  low: "hsl(var(--severity-low))",
+};
 
 const statusOptions = ["reported", "active", "contained", "resolved"] as const;
 
@@ -45,7 +55,13 @@ export default function LiveMapPage() {
   const availableVolunteers = (volunteers.data ?? []).filter((item) => item.availability === "available");
 
   React.useEffect(() => {
-    if (!selectedId && filteredIncidents[0]) setSelectedId(filteredIncidents[0].id);
+    if (!filteredIncidents.length) {
+      if (selectedId) setSelectedId(null);
+      return;
+    }
+
+    const selectedStillExists = selectedId && filteredIncidents.some((item) => item.id === selectedId);
+    if (!selectedStillExists) setSelectedId(filteredIncidents[0].id);
   }, [filteredIncidents, selectedId]);
 
   return (
@@ -81,24 +97,61 @@ export default function LiveMapPage() {
         </CardHeader>
         <CardContent>
           <div className="relative h-[480px] overflow-hidden rounded-xl border border-border bg-muted/20">
-            <div className="absolute inset-0 bg-[radial-gradient(hsl(var(--primary)/0.2)_1px,transparent_1px)] [background-size:18px_18px]" />
-            <div className="absolute inset-4 rounded-lg border border-border/70 bg-card/40" />
-            {filteredIncidents.map((incident) => {
-              const coord = coordToUi(incident.latitude, incident.longitude);
-              const isSelected = selectedIncident?.id === incident.id;
-              return (
-                <button
-                  key={incident.id}
-                  type="button"
-                  className="absolute -translate-x-1/2 -translate-y-1/2"
-                  style={coord}
-                  onClick={() => setSelectedId(incident.id)}
-                >
-                  <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${severityClass[incident.severity]} ${isSelected ? "scale-125" : "scale-100"} transition-transform`} />
-                </button>
-              );
-            })}
-            <div className="absolute left-4 top-4 rounded-md border border-border bg-card/80 px-3 py-2 text-xs text-muted-foreground">Gujarat, India</div>
+            <MapContainer
+              center={gujaratCenter}
+              zoom={7}
+              minZoom={6}
+              maxZoom={12}
+              maxBounds={gujaratBounds}
+              className="h-full w-full"
+              scrollWheelZoom
+            >
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+
+              {filteredIncidents.map((incident) => {
+                const isSelected = selectedIncident?.id === incident.id;
+                const color = severityColor[incident.severity];
+
+                return (
+                  <CircleMarker
+                    key={incident.id}
+                    center={[incident.latitude, incident.longitude]}
+                    radius={isSelected ? 10 : 8}
+                    pathOptions={{
+                      color,
+                      fillColor: color,
+                      fillOpacity: isSelected ? 0.5 : 0.35,
+                      weight: isSelected ? 3 : 2,
+                    }}
+                    eventHandlers={{ click: () => setSelectedId(incident.id) }}
+                  >
+                    <Popup>
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold">{incident.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {severityLabel[incident.severity]} · {incident.status.replace("_", " ")}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {incident.incident_type} · {incident.district}
+                        </p>
+                      </div>
+                    </Popup>
+                  </CircleMarker>
+                );
+              })}
+            </MapContainer>
+
+            <div className="pointer-events-none absolute left-4 top-4 rounded-md border border-border bg-card/80 px-3 py-2 text-xs text-muted-foreground">
+              Gujarat, India
+            </div>
+            {!filteredIncidents.length && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-4 mx-auto w-fit rounded-md border border-border bg-card/80 px-3 py-2 text-xs text-muted-foreground">
+                No incidents match current filters.
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
