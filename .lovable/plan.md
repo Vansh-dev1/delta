@@ -1,66 +1,40 @@
 
-Goal: Add a public SMS webhook that ingests incoming Twilio messages, uses Claude to extract incident fields, writes a new incident to MongoDB, and pushes realtime updates so the dashboard/map update automatically.
+1) Audit existing implementation and keep what already works
+- Reuse the existing `/volunteers` route and current roster table (name, skills, district, availability already present).
+- Reuse existing data/mutations from `useCivRescue()` (`incidents`, `volunteers`, `assignments`, `createAssignment`, `updateAssignmentStatus`) so no backend contract changes are needed.
 
-1) Secure credentials and webhook contract
-- Store Twilio credentials as backend secrets (do not hardcode): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`.
-- Keep using existing secrets already present for AI/Mongo/realtime.
-- Validate incoming webhook authenticity:
-  - Verify `X-Twilio-Signature` using `TWILIO_AUTH_TOKEN`.
-  - Verify posted `AccountSid` matches `TWILIO_ACCOUNT_SID`.
-- This is a public endpoint (no user JWT), so signature validation is the access control.
+2) Redesign Assignment Board to “per-incident cards”
+- Replace the current assignment-list rendering in `src/pages/Volunteers.tsx` with incident-centric cards.
+- For each incident card, show:
+  - Incident title, district, severity, and status badges.
+  - Existing assigned volunteers for that incident (if any), including assignment status controls.
+  - A volunteer selector (available volunteers only) + “Assign Volunteer” button.
 
-2) Create a new backend function for inbound SMS
-- Add a new function (e.g. `supabase/functions/twilio-sms-webhook/index.ts`) dedicated to Twilio webhook handling.
-- Implement:
-  - CORS + `OPTIONS`.
-  - `POST` parsing for `application/x-www-form-urlencoded` (Twilio format).
-  - Zod validation for fields like `Body`, `From`, `To`, `MessageSid`, `AccountSid`.
-- Return Twilio-compatible success response (simple TwiML or 200 text) to prevent retries.
+3) Implement assignment action for any incident
+- Add local state keyed by incident ID (selected volunteer per card) so each incident can independently assign a volunteer.
+- On assign click, call `createAssignment.mutate({ incidentId, volunteerId })`.
+- Disable assign button when no volunteer is selected or mutation is pending.
+- Handle duplicate-assignment backend errors gracefully (show friendly message instead of raw error).
 
-3) Claude extraction pipeline (structured)
-- In webhook function, call Claude with a strict extraction prompt to produce:
-  - `location`
-  - `severity_score` (1–5)
-  - `people_count`
-  - `emergency_type`
-  - optional short `rescue_action/triage_notes`
-- Validate AI output with Zod and clamp/sanitize values.
-- Convert extracted severity score to existing severity enum (`low|medium|high|critical`) via current mapping logic.
+4) Add toast notification behavior
+- Import `toast` from `@/components/ui/use-toast`.
+- Show success toast only in mutation `onSuccess` callback with wording like:
+  - Title: “Volunteer assigned”
+  - Description: “SMS alert sent to {volunteer name}.”
+- Show destructive toast in `onError` for failed assignment attempts.
 
-4) Persist incident in MongoDB using existing domain logic
-- Reuse current conventions from `civrescue-api`:
-  - district inference from location (Gujarat districts map)
-  - coordinates mapping for known districts
-  - incident code generation
-  - priority score calculation
-  - timestamps/status defaults
-- Insert into MongoDB `incidents` collection with reporter from SMS sender (`From`) and message text as description/notes.
-- Seed/index guard can mirror existing function behavior to avoid collection/index drift.
+5) Keep existing assignment lifecycle controls
+- Preserve status dropdown updates (`assigned`, `en_route`, `on_site`, `completed`) for existing assignments under each incident card.
+- Continue using `updateAssignmentStatus.mutate(...)` exactly as now.
 
-5) Trigger realtime updates for dashboard/live map
-- After insert, emit `incident.changed` into `civrescue_events` using service-role client (same pattern as existing function).
-- No frontend changes required for live refresh because current React Query + realtime subscription already invalidates and refetches incidents.
+6) Validation checklist
+- Volunteers page still shows full roster (name, skills, district, availability).
+- Assignment board now lists incidents and allows assigning volunteers per incident.
+- On successful assignment, toast appears with “SMS alert sent…” message.
+- Existing status update flows still work.
+- No regressions on `/`, `/live-map`, and `/report-incident`.
 
-6) Configure Twilio number webhook
-- Point Twilio number `+12604684517` incoming message webhook to this new endpoint URL.
-- Use HTTP POST.
-- This is required so Twilio actually sends SMS payloads to your backend.
-
-7) Validation and regression checks
-- Test webhook with signed Twilio-like payload (happy path + invalid signature path).
-- Confirm:
-  - new incident appears in MongoDB
-  - dashboard list updates without refresh
-  - live map shows new pin in realtime
-  - malformed SMS/AI failures return safe errors without crashing
-- Ensure existing flows (`/report-incident`, status updates, volunteer dispatch) remain unchanged.
-
-Technical details (implementation choices)
-- Files touched:
-  - New: `supabase/functions/twilio-sms-webhook/index.ts`
-  - Optional minor refactor: `supabase/functions/civrescue-api/index.ts` only if extracting shared helper logic; otherwise leave unchanged.
-- No database schema migration needed (data source remains MongoDB + existing realtime event table).
-- Recommended hardening:
-  - idempotency by `MessageSid` (avoid duplicate incident on Twilio retry),
-  - conservative fallback extraction when AI returns partial data,
-  - rotate Twilio auth token after setup since it was shared in chat.
+Technical details
+- Primary file to update: `src/pages/Volunteers.tsx`.
+- No schema migration required.
+- No backend function changes required; uses existing `create-assignment` and `update-assignment-status` actions.
