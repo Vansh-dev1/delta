@@ -1,27 +1,75 @@
 import { useMemo, useState } from "react";
 import { useCivRescue } from "@/components/civrescue/CivRescueProvider";
-import { assignmentStatusClass, availabilityClass, severityClass } from "@/components/civrescue/status";
+import { assignmentStatusClass, availabilityClass, incidentStatusClass, severityClass } from "@/components/civrescue/status";
 import { assignmentStatusOptions, availabilityLabel, severityLabel } from "@/lib/civrescue";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from "@/hooks/use-toast";
 
 export default function VolunteersPage() {
-  const { volunteers, assignments, incidents, updateAssignmentStatus } = useCivRescue();
+  const { volunteers, assignments, incidents, createAssignment, updateAssignmentStatus } = useCivRescue();
   const [districtFilter, setDistrictFilter] = useState("all");
   const [skillFilter, setSkillFilter] = useState("");
+  const [selectedVolunteerByIncident, setSelectedVolunteerByIncident] = useState<Record<string, string>>({});
 
   const districts = useMemo(() => ["all", ...new Set((volunteers.data ?? []).map((item) => item.district))], [volunteers.data]);
   const volunteerMap = useMemo(() => Object.fromEntries((volunteers.data ?? []).map((v) => [v.id, v])), [volunteers.data]);
-  const incidentMap = useMemo(() => Object.fromEntries((incidents.data ?? []).map((i) => [i.id, i])), [incidents.data]);
+  const assignmentsByIncident = useMemo(() => {
+    return (assignments.data ?? []).reduce<Record<string, typeof assignments.data>>((acc, assignment) => {
+      if (!acc[assignment.incident_id]) {
+        acc[assignment.incident_id] = [];
+      }
+
+      acc[assignment.incident_id]?.push(assignment);
+      return acc;
+    }, {});
+  }, [assignments.data]);
+  const availableVolunteers = useMemo(
+    () => (volunteers.data ?? []).filter((volunteer) => volunteer.availability === "available"),
+    [volunteers.data],
+  );
 
   const filteredVolunteers = (volunteers.data ?? []).filter((volunteer) => {
     if (districtFilter !== "all" && volunteer.district !== districtFilter) return false;
     if (skillFilter && !volunteer.skills.join(" ").toLowerCase().includes(skillFilter.toLowerCase())) return false;
     return true;
   });
+
+  const handleAssignVolunteer = (incidentId: string) => {
+    const volunteerId = selectedVolunteerByIncident[incidentId];
+    if (!volunteerId) return;
+
+    const volunteer = volunteerMap[volunteerId];
+
+    createAssignment.mutate(
+      { incidentId, volunteerId },
+      {
+        onSuccess: () => {
+          toast({
+            title: "Volunteer assigned",
+            description: `SMS alert sent to ${volunteer?.full_name ?? "the volunteer"}.`,
+          });
+          setSelectedVolunteerByIncident((prev) => ({ ...prev, [incidentId]: "" }));
+        },
+        onError: (error) => {
+          const message = error instanceof Error ? error.message : "";
+          const description = /duplicate|already assigned|E11000/i.test(message)
+            ? "This volunteer is already assigned to this incident."
+            : "Could not assign volunteer right now. Please try again.";
+
+          toast({
+            variant: "destructive",
+            title: "Assignment failed",
+            description,
+          });
+        },
+      },
+    );
+  };
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
@@ -71,40 +119,97 @@ export default function VolunteersPage() {
           <CardTitle className="text-xl">Assignment Board</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {(assignments.data ?? []).map((assignment) => {
-            const incident = incidentMap[assignment.incident_id];
-            const volunteer = volunteerMap[assignment.volunteer_id];
-            if (!incident || !volunteer) return null;
+          {(incidents.data ?? []).map((incident) => {
+            const incidentAssignments = assignmentsByIncident[incident.id] ?? [];
+            const selectedVolunteer = selectedVolunteerByIncident[incident.id];
 
             return (
-              <div key={assignment.id} className="space-y-2 rounded-lg border border-border bg-muted/15 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">{volunteer.full_name}</p>
-                  <Badge className={assignmentStatusClass[assignment.status]}>{assignment.status.replace("_", " ")}</Badge>
+              <div key={incident.id} className="space-y-3 rounded-lg border border-border bg-muted/15 p-3">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold">{incident.title}</p>
+                    <Badge className={severityClass[incident.severity]}>{severityLabel[incident.severity]}</Badge>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>{incident.district}</span>
+                    <Badge className={incidentStatusClass[incident.status]}>{incident.status.replace("_", " ")}</Badge>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span>{incident.title}</span>
-                  <Badge className={severityClass[incident.severity]}>{severityLabel[incident.severity]}</Badge>
+
+                <div className="space-y-2 rounded-md border border-border/80 bg-background/60 p-2">
+                  <p className="text-xs font-medium text-muted-foreground">Current Assignments</p>
+                  {incidentAssignments.length === 0 && (
+                    <p className="text-xs text-muted-foreground">No volunteers assigned yet.</p>
+                  )}
+                  {incidentAssignments.map((assignment) => {
+                    const volunteer = volunteerMap[assignment.volunteer_id];
+                    if (!volunteer) return null;
+
+                    return (
+                      <div key={assignment.id} className="space-y-2 rounded-md border border-border/70 bg-muted/20 p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold">{volunteer.full_name}</p>
+                          <Badge className={assignmentStatusClass[assignment.status]}>{assignment.status.replace("_", " ")}</Badge>
+                        </div>
+                        <Select
+                          value={assignment.status}
+                          onValueChange={(status) =>
+                            updateAssignmentStatus.mutate({
+                              assignmentId: assignment.id,
+                              volunteerId: volunteer.id,
+                              status: status as (typeof assignmentStatusOptions)[number],
+                            })
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {assignmentStatusOptions.map((status) => (
+                              <SelectItem key={status} value={status}>
+                                {status.replace("_", " ")}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    );
+                  })}
                 </div>
-                <Select
-                  value={assignment.status}
-                  onValueChange={(status) =>
-                    updateAssignmentStatus.mutate({
-                      assignmentId: assignment.id,
-                      volunteerId: volunteer.id,
-                      status: status as (typeof assignmentStatusOptions)[number],
-                    })
-                  }
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {assignmentStatusOptions.map((status) => <SelectItem key={status} value={status}>{status.replace("_", " ")}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+
+                <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                  <Select
+                    value={selectedVolunteer || undefined}
+                    onValueChange={(volunteerId) =>
+                      setSelectedVolunteerByIncident((prev) => ({
+                        ...prev,
+                        [incident.id]: volunteerId,
+                      }))
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select available volunteer" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableVolunteers.map((volunteer) => (
+                        <SelectItem key={volunteer.id} value={volunteer.id}>
+                          {volunteer.full_name} · {volunteer.district}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    onClick={() => handleAssignVolunteer(incident.id)}
+                    disabled={!selectedVolunteer || createAssignment.isPending}
+                  >
+                    {createAssignment.isPending ? "Assigning..." : "Assign Volunteer"}
+                  </Button>
+                </div>
               </div>
             );
           })}
-          {(assignments.data?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No active assignments yet.</p>}
+          {(incidents.data?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No incidents available.</p>}
         </CardContent>
       </Card>
     </div>
