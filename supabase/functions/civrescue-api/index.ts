@@ -216,6 +216,32 @@ function inferDistrict(location: string): string | null {
   return knownDistrict ?? null;
 }
 
+function fallbackAssessment(input: z.infer<typeof createIncidentSchema>) {
+  const text = `${input.emergencyType} ${input.description}`.toLowerCase();
+
+  let severityScore = 2;
+  if (input.affectedEstimate >= 500) severityScore = 5;
+  else if (input.affectedEstimate >= 200) severityScore = 4;
+  else if (input.affectedEstimate >= 50) severityScore = 3;
+
+  if (/(trapped|collapse|explosion|toxic|major fire|critical|severe)/.test(text)) {
+    severityScore = Math.max(severityScore, 4);
+  }
+  if (/(massive|widespread|evacuat|urgent|rapidly rising)/.test(text)) {
+    severityScore = Math.max(severityScore, 4);
+  }
+  if (["Earthquake", "Cyclone", "Fire"].includes(input.emergencyType)) {
+    severityScore = Math.max(severityScore, 4);
+  }
+
+  const clamped = Math.max(1, Math.min(5, severityScore));
+  return {
+    severityScore: clamped,
+    rescueAction: "AI triage temporarily unavailable. Use standard incident response playbook and verify onsite details.",
+    severity: scoreToSeverity(clamped),
+  };
+}
+
 function extractJsonObject(rawText: string): unknown {
   try {
     return JSON.parse(rawText);
@@ -446,7 +472,16 @@ Deno.serve(async (req) => {
       }
 
       const value = parsed.data;
-      const ai = await scoreIncidentWithClaude(value);
+      let ai: { severityScore: number; rescueAction: string; severity: "low" | "medium" | "high" | "critical" };
+
+      try {
+        ai = await scoreIncidentWithClaude(value);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown Claude error";
+        console.error("Claude scoring failed, falling back to rule-based triage:", message);
+        ai = fallbackAssessment(value);
+      }
+
       const mappedDistrict = inferDistrict(value.location);
       const district = mappedDistrict ?? value.location;
       const districtPoint = mappedDistrict ? districtCoordinates[mappedDistrict] : districtCoordinates.Ahmedabad;
