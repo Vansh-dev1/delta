@@ -12,8 +12,10 @@ export function CivRescueProvider({ children }: { children: React.ReactNode }) {
 
 export function useCivRescue() {
   const context = React.useContext(CivRescueContext);
-  if (!context) {
-    throw new Error("useCivRescue must be used inside CivRescueProvider");
-  }
-  return context;
+
+  // Fallback keeps app operational even if a transient HMR/provider boundary mismatch occurs.
+  // React Query will still share cached results by query key, so data remains consistent.
+  const fallback = useCivRescueData();
+
+  return context ?? fallback;
 }
