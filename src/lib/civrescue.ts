@@ -43,15 +43,11 @@ export const districtCoordinates: Record<string, { lat: number; lng: number }> =
 };
 
 export const reportIncidentSchema = z.object({
-  title: z.string().trim().min(5, "Title must be at least 5 characters").max(100, "Title must be under 100 characters"),
-  incidentType: z.enum(incidentTypeOptions),
-  severity: z.enum(["critical", "high", "medium", "low"]),
-  district: z.enum(gujaratDistricts),
-  affectedEstimate: z.coerce.number().int().min(0).max(500000),
-  reporterName: z.string().trim().min(2, "Reporter name is required").max(80),
-  reporterPhone: z.string().trim().regex(/^[0-9+\-\s]{8,20}$/, "Enter a valid contact number"),
+  emergencyType: z.enum(incidentTypeOptions),
+  location: z.string().trim().min(2, "Location is required").max(120, "Location must be under 120 characters"),
   description: z.string().trim().min(15, "Description must be at least 15 characters").max(1200),
-  triageNotes: z.string().trim().max(400).optional().or(z.literal("")),
+  affectedEstimate: z.coerce.number().int().min(0).max(500000),
+  reporterPhone: z.string().trim().regex(/^[0-9+\-\s]{8,20}$/, "Enter a valid contact number"),
 });
 
 export type ReportIncidentValues = z.infer<typeof reportIncidentSchema>;
