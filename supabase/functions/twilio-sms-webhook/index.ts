@@ -320,9 +320,11 @@ Deno.serve(async (req) => {
     const districtPoint = mappedDistrict ? districtCoordinates[mappedDistrict] : districtCoordinates.Ahmedabad;
     const ts = nowIso();
 
+    const code = incidentCode();
     const record = {
       twilio_message_sid: sms.MessageSid,
-      incident_code: incidentCode(),
+      incidentId: code,
+      incident_code: code,
       title: `${extracted.emergency_type} at ${extracted.location}`,
       incident_type: extracted.emergency_type,
       severity,
