@@ -72,29 +72,27 @@ function ShellFrame() {
   const openAssignments = assignments.data?.filter((item) => item.status !== "completed").length ?? 0;
 
   return (
-    <SidebarProvider defaultOpen>
-      <div className="min-h-screen w-full bg-background">
-        <CivRescueSidebar />
-        <SidebarInset>
-          <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
-            <div className="flex h-14 items-center justify-between px-4 md:px-6">
-              <div className="flex items-center gap-3">
-                <SidebarTrigger className="text-foreground" />
-                <p className="text-sm font-medium text-muted-foreground">India Disaster Coordination · Gujarat Command</p>
-              </div>
-              <div className="hidden items-center gap-5 text-xs text-muted-foreground sm:flex">
-                <span>Active Incidents: {activeIncidents}</span>
-                <span>Available Volunteers: {availableVolunteers}</span>
-                <span>Open Assignments: {openAssignments}</span>
-                <span>Last Sync: {lastSync ? lastSync.toLocaleTimeString() : "--"}</span>
-              </div>
+    <SidebarProvider defaultOpen className="min-h-screen w-full bg-background">
+      <CivRescueSidebar />
+      <SidebarInset>
+        <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
+          <div className="flex h-14 items-center justify-between px-4 md:px-6">
+            <div className="flex items-center gap-3">
+              <SidebarTrigger className="text-foreground" />
+              <p className="text-sm font-medium text-muted-foreground">India Disaster Coordination · Gujarat Command</p>
             </div>
-          </header>
-          <main className="ops-grid ops-scroll-root min-h-[calc(100svh-3.5rem)] p-4 md:p-6">
-            <Outlet />
-          </main>
-        </SidebarInset>
-      </div>
+            <div className="hidden items-center gap-5 text-xs text-muted-foreground sm:flex">
+              <span>Active Incidents: {activeIncidents}</span>
+              <span>Available Volunteers: {availableVolunteers}</span>
+              <span>Open Assignments: {openAssignments}</span>
+              <span>Last Sync: {lastSync ? lastSync.toLocaleTimeString() : "--"}</span>
+            </div>
+          </div>
+        </header>
+        <main className="ops-grid ops-scroll-root min-h-[calc(100svh-3.5rem)] p-4 md:p-6">
+          <Outlet />
+        </main>
+      </SidebarInset>
     </SidebarProvider>
   );
 }
