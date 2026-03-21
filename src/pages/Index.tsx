@@ -1,11 +1,11 @@
-import { useMemo } from "react";
+import { forwardRef, useMemo } from "react";
 import { useCivRescue } from "@/components/civrescue/CivRescueProvider";
 import { severityClass } from "@/components/civrescue/status";
 import { severityLabel } from "@/lib/civrescue";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-const Index = () => {
+const Index = forwardRef<HTMLDivElement>((_, ref) => {
   const { incidents, volunteers, assignments } = useCivRescue();
 
   const activeIncidents = (incidents.data ?? []).filter((item) => item.status === "active");
@@ -33,7 +33,7 @@ const Index = () => {
   ];
 
   return (
-    <div className="space-y-4">
+    <div ref={ref} className="space-y-4">
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {kpis.map((item) => (
           <Card key={item.label} className="border-border/80 bg-card/90">
@@ -91,6 +91,8 @@ const Index = () => {
       </section>
     </div>
   );
-};
+});
+
+Index.displayName = "Index";
 
 export default Index;
