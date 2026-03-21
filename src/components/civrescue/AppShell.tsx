@@ -1,6 +1,5 @@
 import { Activity, AlertTriangle, ClipboardCheck, HeartHandshake, MapPinned } from "lucide-react";
-import { Outlet, useLocation } from "react-router-dom";
-import { NavLink } from "@/components/NavLink";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Sidebar,
   SidebarContent,
@@ -41,7 +40,16 @@ function CivRescueSidebar() {
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild tooltip={item.title} isActive={active}>
-                      <NavLink to={item.url} end className="w-full" activeClassName="bg-sidebar-accent text-sidebar-accent-foreground">
+                      <NavLink
+                        to={item.url}
+                        end
+                        className={({ isActive }) =>
+                          [
+                            "w-full",
+                            isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "",
+                          ].join(" ").trim()
+                        }
+                      >
                         <item.icon className="h-4 w-4" />
                         {!collapsed && <span>{item.title}</span>}
                       </NavLink>
