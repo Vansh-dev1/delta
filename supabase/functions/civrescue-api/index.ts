@@ -149,6 +149,8 @@ const baselineIncidents = [
   },
 ];
 
+type VolunteerAvailability = "available" | "busy" | "offline";
+
 let mongoClient: MongoClient | null = null;
 let indexesReady = false;
 
@@ -158,6 +160,57 @@ const priorityScore = (severity: keyof typeof severityWeights, affectedEstimate:
   const affectedWeight = Math.min(40, Math.floor(affectedEstimate / 25));
   return Math.min(100, severityWeights[severity] + affectedWeight + 10);
 };
+
+function cleanString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || /^(undefined|null|nan)$/i.test(trimmed)) return null;
+  return trimmed;
+}
+
+function normalizeAvailability(value: unknown): VolunteerAvailability {
+  const normalized = cleanString(value)?.toLowerCase();
+  if (normalized === "available" || normalized === "busy" || normalized === "offline") {
+    return normalized;
+  }
+  return "available";
+}
+
+function normalizeSkills(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => cleanString(item)).filter((item): item is string => Boolean(item));
+  }
+
+  const fromString = cleanString(value);
+  if (!fromString) return [];
+  return fromString
+    .split(",")
+    .map((skill) => skill.trim())
+    .filter(Boolean);
+}
+
+function normalizeTimestamp(value: unknown): string | null {
+  const raw = cleanString(value);
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function normalizeVolunteerForStorage(doc: Record<string, unknown>) {
+  const ts = nowIso();
+
+  return {
+    full_name: cleanString(doc.full_name) ?? cleanString(doc.fullName) ?? cleanString(doc.name) ?? "Unknown Volunteer",
+    phone: cleanString(doc.phone) ?? cleanString(doc.contact) ?? "Unknown",
+    district: cleanString(doc.district) ?? cleanString(doc.region) ?? "Unassigned",
+    skills: normalizeSkills(doc.skills),
+    availability: normalizeAvailability(doc.availability),
+    status_note: cleanString(doc.status_note) ?? null,
+    last_check_in: normalizeTimestamp(doc.last_check_in),
+    created_at: normalizeTimestamp(doc.created_at) ?? ts,
+    updated_at: normalizeTimestamp(doc.updated_at) ?? ts,
+  };
+}
 
 function dbNameFromUri(uri: string) {
   try {
@@ -315,17 +368,19 @@ async function scoreIncidentWithClaude(input: z.infer<typeof createIncidentSchem
 }
 
 function normalizeVolunteer(doc: Record<string, unknown>) {
+  const normalized = normalizeVolunteerForStorage(doc);
+
   return {
     id: String(doc._id),
-    full_name: String(doc.full_name),
-    phone: String(doc.phone),
-    district: String(doc.district),
-    skills: Array.isArray(doc.skills) ? doc.skills.map((value) => String(value)) : [],
-    availability: String(doc.availability),
-    status_note: (doc.status_note as string | null) ?? null,
-    last_check_in: (doc.last_check_in as string | null) ?? null,
-    created_at: String(doc.created_at),
-    updated_at: String(doc.updated_at),
+    full_name: normalized.full_name,
+    phone: normalized.phone,
+    district: normalized.district,
+    skills: normalized.skills,
+    availability: normalized.availability,
+    status_note: normalized.status_note,
+    last_check_in: normalized.last_check_in,
+    created_at: normalized.created_at,
+    updated_at: normalized.updated_at,
   };
 }
 
@@ -391,6 +446,60 @@ async function ensureIndexesAndSeed(db: ReturnType<MongoClient["db"]>) {
         updated_at: ts,
       })),
     );
+    return;
+  }
+
+  const malformedVolunteers = await volunteers
+    .find<Record<string, unknown>>({
+      $or: [
+        { full_name: { $exists: false } },
+        { full_name: "" },
+        { full_name: "undefined" },
+        { district: { $exists: false } },
+        { district: "" },
+        { district: "undefined" },
+        { phone: { $exists: false } },
+        { phone: "" },
+        { phone: "undefined" },
+        { availability: { $exists: false } },
+        { availability: "" },
+        { availability: "undefined" },
+        { availability: { $nin: ["available", "busy", "offline"] } },
+        { created_at: { $exists: false } },
+        { updated_at: { $exists: false } },
+      ],
+    })
+    .toArray();
+
+  if (malformedVolunteers.length > 0) {
+    const operations = malformedVolunteers
+      .filter((doc) => doc._id)
+      .map((doc) => {
+        const normalized = normalizeVolunteerForStorage(doc);
+
+        return {
+          updateOne: {
+            filter: { _id: doc._id },
+            update: {
+              $set: {
+                full_name: normalized.full_name,
+                phone: normalized.phone,
+                district: normalized.district,
+                skills: normalized.skills,
+                availability: normalized.availability,
+                status_note: normalized.status_note,
+                last_check_in: normalized.last_check_in,
+                created_at: normalized.created_at,
+                updated_at: nowIso(),
+              },
+            },
+          },
+        };
+      });
+
+    if (operations.length > 0) {
+      await volunteers.bulkWrite(operations);
+    }
   }
 }
 

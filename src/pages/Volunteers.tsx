@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
 
@@ -15,6 +16,8 @@ export default function VolunteersPage() {
   const [districtFilter, setDistrictFilter] = useState("all");
   const [skillFilter, setSkillFilter] = useState("");
   const [selectedVolunteerByIncident, setSelectedVolunteerByIncident] = useState<Record<string, string>>({});
+  const [assigningIncidentId, setAssigningIncidentId] = useState<string | null>(null);
+  const [updatingAssignmentId, setUpdatingAssignmentId] = useState<string | null>(null);
 
   const districts = useMemo(() => ["all", ...new Set((volunteers.data ?? []).map((item) => item.district))], [volunteers.data]);
   const volunteerMap = useMemo(() => Object.fromEntries((volunteers.data ?? []).map((v) => [v.id, v])), [volunteers.data]);
@@ -28,10 +31,7 @@ export default function VolunteersPage() {
       return acc;
     }, {});
   }, [assignments.data]);
-  const availableVolunteers = useMemo(
-    () => (volunteers.data ?? []).filter((volunteer) => volunteer.availability === "available"),
-    [volunteers.data],
-  );
+  const assignableVolunteers = volunteers.data ?? [];
 
   const filteredVolunteers = (volunteers.data ?? []).filter((volunteer) => {
     if (districtFilter !== "all" && volunteer.district !== districtFilter) return false;
@@ -44,6 +44,8 @@ export default function VolunteersPage() {
     if (!volunteerId) return;
 
     const volunteer = volunteerMap[volunteerId];
+
+    setAssigningIncidentId(incidentId);
 
     createAssignment.mutate(
       { incidentId, volunteerId },
@@ -66,6 +68,39 @@ export default function VolunteersPage() {
             title: "Assignment failed",
             description,
           });
+        },
+        onSettled: () => {
+          setAssigningIncidentId((current) => (current === incidentId ? null : current));
+        },
+      },
+    );
+  };
+
+  const handleAssignmentStatusChange = (
+    assignmentId: string,
+    volunteerId: string,
+    status: (typeof assignmentStatusOptions)[number],
+  ) => {
+    setUpdatingAssignmentId(assignmentId);
+
+    updateAssignmentStatus.mutate(
+      { assignmentId, volunteerId, status },
+      {
+        onSuccess: () => {
+          toast({
+            title: "Assignment updated",
+            description: `Status set to ${status.replace("_", " ")}.`,
+          });
+        },
+        onError: () => {
+          toast({
+            variant: "destructive",
+            title: "Status update failed",
+            description: "Could not update assignment status. Please try again.",
+          });
+        },
+        onSettled: () => {
+          setUpdatingAssignmentId((current) => (current === assignmentId ? null : current));
         },
       },
     );
@@ -98,6 +133,16 @@ export default function VolunteersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {volunteers.isLoading &&
+                Array.from({ length: 5 }).map((_, index) => (
+                  <TableRow key={`volunteer-skeleton-${index}`}>
+                    <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                    <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                  </TableRow>
+                ))}
               {filteredVolunteers.map((volunteer) => (
                 <TableRow key={volunteer.id}>
                   <TableCell className="font-medium">{volunteer.full_name}</TableCell>
@@ -109,6 +154,13 @@ export default function VolunteersPage() {
                   <TableCell className="text-muted-foreground">{volunteer.phone}</TableCell>
                 </TableRow>
               ))}
+              {!volunteers.isLoading && filteredVolunteers.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-sm text-muted-foreground">
+                    No volunteers match the current filters.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -119,9 +171,24 @@ export default function VolunteersPage() {
           <CardTitle className="text-xl">Assignment Board</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
+          {(incidents.isLoading || assignments.isLoading) &&
+            Array.from({ length: 2 }).map((_, index) => (
+              <div key={`incident-skeleton-${index}`} className="space-y-3 rounded-lg border border-border bg-muted/15 p-3">
+                <div className="space-y-2">
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-4 w-28" />
+                </div>
+                <Skeleton className="h-20 w-full" />
+                <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-36" />
+                </div>
+              </div>
+            ))}
           {(incidents.data ?? []).map((incident) => {
             const incidentAssignments = assignmentsByIncident[incident.id] ?? [];
             const selectedVolunteer = selectedVolunteerByIncident[incident.id];
+            const selectedVolunteerRecord = selectedVolunteer ? volunteerMap[selectedVolunteer] : null;
 
             return (
               <div key={incident.id} className="space-y-3 rounded-lg border border-border bg-muted/15 p-3">
@@ -154,12 +221,13 @@ export default function VolunteersPage() {
                         <Select
                           value={assignment.status}
                           onValueChange={(status) =>
-                            updateAssignmentStatus.mutate({
-                              assignmentId: assignment.id,
-                              volunteerId: volunteer.id,
-                              status: status as (typeof assignmentStatusOptions)[number],
-                            })
+                            handleAssignmentStatusChange(
+                              assignment.id,
+                              volunteer.id,
+                              status as (typeof assignmentStatusOptions)[number],
+                            )
                           }
+                          disabled={updatingAssignmentId === assignment.id && updateAssignmentStatus.isPending}
                         >
                           <SelectTrigger>
                             <SelectValue />
@@ -188,12 +256,17 @@ export default function VolunteersPage() {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select available volunteer" />
+                      <SelectValue placeholder="Select volunteer" />
                     </SelectTrigger>
                     <SelectContent>
-                      {availableVolunteers.map((volunteer) => (
+                      {assignableVolunteers.map((volunteer) => (
                         <SelectItem key={volunteer.id} value={volunteer.id}>
-                          {volunteer.full_name} · {volunteer.district}
+                          <div className="flex items-center gap-2">
+                            <span>{volunteer.full_name} · {volunteer.district}</span>
+                            <Badge className={availabilityClass[volunteer.availability]}>
+                              {availabilityLabel[volunteer.availability]}
+                            </Badge>
+                          </div>
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -203,13 +276,21 @@ export default function VolunteersPage() {
                     onClick={() => handleAssignVolunteer(incident.id)}
                     disabled={!selectedVolunteer || createAssignment.isPending}
                   >
-                    {createAssignment.isPending ? "Assigning..." : "Assign Volunteer"}
+                    {createAssignment.isPending && assigningIncidentId === incident.id ? "Assigning..." : "Assign Volunteer"}
                   </Button>
                 </div>
+                {selectedVolunteerRecord && selectedVolunteerRecord.availability !== "available" && (
+                  <p className="text-xs text-muted-foreground">
+                    {selectedVolunteerRecord.full_name} is currently {availabilityLabel[selectedVolunteerRecord.availability].toLowerCase()};
+                    assigning will still dispatch them.
+                  </p>
+                )}
               </div>
             );
           })}
-          {(incidents.data?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No incidents available.</p>}
+          {!incidents.isLoading && (incidents.data?.length ?? 0) === 0 && (
+            <p className="text-sm text-muted-foreground">No incidents available.</p>
+          )}
         </CardContent>
       </Card>
     </div>
