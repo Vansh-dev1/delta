@@ -59,6 +59,30 @@ export type Database = {
           },
         ]
       }
+      civrescue_events: {
+        Row: {
+          changed_at: string
+          entity_id: string | null
+          id: string
+          payload: Json
+          topic: string
+        }
+        Insert: {
+          changed_at?: string
+          entity_id?: string | null
+          id?: string
+          payload?: Json
+          topic: string
+        }
+        Update: {
+          changed_at?: string
+          entity_id?: string | null
+          id?: string
+          payload?: Json
+          topic?: string
+        }
+        Relationships: []
+      }
       incidents: {
         Row: {
           affected_estimate: number
