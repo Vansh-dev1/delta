@@ -19,3 +19,10 @@ export const assignmentStatusClass: Record<Enums<"assignment_status">, string> =
   on_site: "border-primary/40 bg-primary/15 text-primary",
   completed: "border-availability-available/40 bg-availability-available/15 text-availability-available",
 };
+
+export const incidentStatusClass: Record<Enums<"incident_status">, string> = {
+  reported: "border-muted-foreground/40 bg-muted/40 text-muted-foreground",
+  active: "border-primary/40 bg-primary/15 text-primary",
+  contained: "border-severity-medium/40 bg-severity-medium/15 text-severity-medium",
+  resolved: "border-availability-available/40 bg-availability-available/15 text-availability-available",
+};
