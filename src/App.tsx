@@ -3,7 +3,11 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppShell } from "@/components/civrescue/AppShell";
 import Index from "./pages/Index.tsx";
+import LiveMapPage from "./pages/LiveMap";
+import ReportIncidentPage from "./pages/ReportIncident";
+import VolunteersPage from "./pages/Volunteers";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -15,7 +19,12 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Index />} />
+          <Route element={<AppShell />}>
+            <Route path="/" element={<Index />} />
+            <Route path="/live-map" element={<LiveMapPage />} />
+            <Route path="/report-incident" element={<ReportIncidentPage />} />
+            <Route path="/volunteers" element={<VolunteersPage />} />
+          </Route>
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
