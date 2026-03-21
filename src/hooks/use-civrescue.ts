@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Enums, Tables } from "@/integrations/supabase/types";
+import { Enums, Tables, TablesInsert } from "@/integrations/supabase/types";
 import {
   calculatePriorityScore,
   districtCoordinates,
@@ -18,14 +18,14 @@ const incidentsKey = ["civrescue", "incidents"];
 const volunteersKey = ["civrescue", "volunteers"];
 const assignmentsKey = ["civrescue", "assignments"];
 
-const baselineVolunteers = [
+const baselineVolunteers: TablesInsert<"volunteers">[] = [
   { full_name: "Asha Patel", phone: "+91 98765 10001", district: "Ahmedabad", skills: ["Medical", "Search"], availability: "available" },
   { full_name: "Nirav Shah", phone: "+91 98765 10002", district: "Surat", skills: ["Logistics", "Relief"], availability: "busy" },
   { full_name: "Fatima Memon", phone: "+91 98765 10003", district: "Kutch", skills: ["Evacuation", "Field Ops"], availability: "available" },
   { full_name: "Harsh Trivedi", phone: "+91 98765 10004", district: "Vadodara", skills: ["Comms", "Medical"], availability: "offline" },
 ];
 
-const baselineIncidents = [
+const baselineIncidents: TablesInsert<"incidents">[] = [
   {
     incident_code: "CIV-AH401",
     title: "Urban Flooding Near Sabarmati",
