@@ -57,6 +57,17 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        severity: {
+          critical: "hsl(var(--critical))",
+          high: "hsl(var(--high))",
+          medium: "hsl(var(--medium))",
+          low: "hsl(var(--low))",
+        },
+        availability: {
+          available: "hsl(var(--available))",
+          busy: "hsl(var(--busy))",
+          offline: "hsl(var(--offline))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
