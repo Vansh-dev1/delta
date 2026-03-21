@@ -8,51 +8,60 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 222 28% 8%;
+    --foreground: 210 40% 96%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card: 222 26% 11%;
+    --card-foreground: 210 40% 96%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover: 222 26% 11%;
+    --popover-foreground: 210 40% 96%;
 
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 188 85% 48%;
+    --primary-foreground: 222 47% 11%;
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 222 18% 18%;
+    --secondary-foreground: 210 40% 96%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 223 16% 16%;
+    --muted-foreground: 214 17% 70%;
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 223 17% 20%;
+    --accent-foreground: 210 40% 96%;
 
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 79% 56%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
+    --border: 222 16% 24%;
+    --input: 222 16% 24%;
+    --ring: 188 85% 48%;
 
-    --radius: 0.5rem;
+    --radius: 0.65rem;
 
-    --sidebar-background: 0 0% 98%;
+    --critical: 0 80% 58%;
+    --high: 17 88% 56%;
+    --medium: 40 95% 58%;
+    --low: 160 84% 42%;
 
-    --sidebar-foreground: 240 5.3% 26.1%;
+    --available: 160 84% 42%;
+    --busy: 40 95% 58%;
+    --offline: 216 15% 58%;
 
-    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-background: 222 32% 10%;
 
-    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-foreground: 210 40% 96%;
 
-    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-primary: 188 85% 48%;
 
-    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-primary-foreground: 222 47% 11%;
 
-    --sidebar-border: 220 13% 91%;
+    --sidebar-accent: 223 17% 20%;
 
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-accent-foreground: 210 40% 96%;
+
+    --sidebar-border: 222 18% 24%;
+
+    --sidebar-ring: 188 85% 48%;
   }
 
   .dark {
@@ -101,5 +110,17 @@ All colors MUST be HSL.
 
   body {
     @apply bg-background text-foreground;
+    font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    background-image: radial-gradient(circle at 12% 8%, hsl(var(--primary) / 0.16), transparent 38%);
+    background-attachment: fixed;
+  }
+}
+
+@layer utilities {
+  .ops-grid {
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.3) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.3) 1px, transparent 1px);
+    background-size: 28px 28px;
   }
 }
