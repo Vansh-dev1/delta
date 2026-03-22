@@ -6,9 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
-import { Enums } from "@/integrations/supabase/types";
-
+import { CircleMarker, MapContainer, Tooltip, TileLayer, useMap } from "react-leaflet";
 const latMin = 20;
 const latMax = 24.8;
 const lngMin = 68;
@@ -20,7 +18,7 @@ const gujaratBounds: [[number, number], [number, number]] = [
   [latMax, lngMax],
 ];
 
-const severityColor: Record<Enums<"incident_severity">, string> = {
+const severityColor: Record<string, string> = {
   critical: "hsl(var(--severity-critical))",
   high: "hsl(var(--severity-high))",
   medium: "hsl(var(--severity-medium))",
@@ -28,6 +26,17 @@ const severityColor: Record<Enums<"incident_severity">, string> = {
 };
 
 const statusOptions = ["reported", "active", "contained", "resolved"] as const;
+
+function MapFlyTo({ targetId, center }: { targetId: string | undefined; center: [number, number] | null }) {
+  const map = useMap();
+  React.useEffect(() => {
+    if (center && Number.isFinite(center[0]) && Number.isFinite(center[1])) {
+      map.flyTo(center, Math.max(map.getZoom(), 9), { animate: true, duration: 1.2 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetId, map]);
+  return null;
+}
 
 export default function LiveMapPage() {
   const { incidents, volunteers, createAssignment, updateIncidentStatus } = useCivRescue();
@@ -44,6 +53,7 @@ export default function LiveMapPage() {
 
   const filteredIncidents = React.useMemo(() => {
     return (incidents.data ?? []).filter((item) => {
+      if (item.status === "reported" || item.status === "rejected") return false;
       if (severityFilter !== "all" && item.severity !== severityFilter) return false;
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
       if (typeFilter !== "all" && item.incident_type !== typeFilter) return false;
@@ -104,7 +114,7 @@ export default function LiveMapPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="relative h-[480px] overflow-hidden rounded-xl border border-border bg-muted/20">
+          <div className="relative h-[480px] overflow-hidden rounded-xl border border-border/50 bg-muted/10 shadow-sm">
             <MapContainer
               center={gujaratCenter}
               zoom={7}
@@ -117,6 +127,11 @@ export default function LiveMapPage() {
               <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+
+              <MapFlyTo 
+                targetId={selectedIncident?.id} 
+                center={selectedIncident ? [selectedIncident.latitude, selectedIncident.longitude] : null} 
               />
 
               {mapIncidents.map((incident) => {
@@ -136,17 +151,22 @@ export default function LiveMapPage() {
                     }}
                     eventHandlers={{ click: () => setSelectedId(incident.id) }}
                   >
-                    <Popup>
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold">{incident.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {severityLabel[incident.severity]} · {incident.status.replace("_", " ")}
-                        </p>
+                    <Tooltip direction="top" offset={[0, -10]} opacity={1} className="custom-leaflet-tooltip shadow-xl border-border bg-card/95 backdrop-blur">
+                      <div className="space-y-1.5 p-1 min-w-[200px]">
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="text-sm font-semibold leading-tight">{incident.title}</p>
+                          <span className={severityClass[incident.severity] + " px-1.5 py-0.5 rounded text-[10px] uppercase font-bold whitespace-nowrap"}>
+                            {severityLabel[incident.severity]}
+                          </span>
+                        </div>
                         <p className="text-xs text-muted-foreground">
                           {incident.incident_type} · {incident.district}
                         </p>
+                        <div className="text-[10px] text-muted-foreground/80 mt-1 uppercase font-semibold tracking-wider">
+                          Status: {incident.status.replace("_", " ")}
+                        </div>
                       </div>
-                    </Popup>
+                    </Tooltip>
                   </CircleMarker>
                 );
               })}
@@ -171,23 +191,46 @@ export default function LiveMapPage() {
         <CardContent className="space-y-4">
           {selectedIncident ? (
             <>
-              <div className="space-y-2 rounded-lg border border-border bg-muted/10 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">{selectedIncident.title}</p>
-                  <Badge className={severityClass[selectedIncident.severity]}>{severityLabel[selectedIncident.severity]}</Badge>
+              <div className="space-y-3 rounded-xl border border-border/50 bg-muted/10 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-semibold">{selectedIncident.title}</p>
+                      {selectedIncident.status === 'active' && (
+                        <span className="relative flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{selectedIncident.incident_type} · {selectedIncident.district}</p>
+                  </div>
+                  <Badge variant="outline" className="bg-background/50 shadow-sm border-primary/20 text-primary">Priority {selectedIncident.priority_score}</Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">{selectedIncident.incident_type} · {selectedIncident.district}</p>
-                <p className="text-xs text-muted-foreground">Priority {selectedIncident.priority_score} · Affected {selectedIncident.affected_estimate}</p>
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/40">
+                  <Badge className={severityClass[selectedIncident.severity]}>{severityLabel[selectedIncident.severity]}</Badge>
+                  <Badge variant="outline" className="bg-background/30">{(selectedIncident.affected_estimate || 0).toLocaleString()} affected</Badge>
+                </div>
               </div>
 
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">Quick Status Update</p>
                 <div className="grid grid-cols-2 gap-2">
-                  {statusOptions.map((status) => (
-                    <Button key={status} variant="secondary" size="sm" onClick={() => updateIncidentStatus.mutate({ incidentId: selectedIncident.id, status })}>
-                      {status.replace("_", " ")}
-                    </Button>
-                  ))}
+                  {statusOptions.map((status) => {
+                    const isCurrent = selectedIncident.status === status;
+                    return (
+                      <Button 
+                        key={status} 
+                        variant={isCurrent ? "default" : "outline"}
+                        size="sm" 
+                        disabled={isCurrent || updateIncidentStatus.isPending}
+                        onClick={() => updateIncidentStatus.mutate({ incidentId: selectedIncident.id, status })}
+                        className="capitalize"
+                      >
+                        {status.replace("_", " ")}
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
 

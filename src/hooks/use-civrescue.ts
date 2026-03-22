@@ -1,17 +1,12 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { Enums, Tables } from "@/integrations/supabase/types";
 import { ReportIncidentValues } from "@/lib/civrescue";
-import { civrescueApi } from "@/lib/civrescue-api";
-
-type Incident = Tables<"incidents">;
-type Volunteer = Tables<"volunteers">;
-type Assignment = Tables<"assignments">;
+import { civrescueApi, MissingPerson, Incident, Volunteer, Assignment, AssignmentStatus, IncidentStatus } from "@/lib/civrescue-api";
 
 const incidentsKey = ["civrescue", "incidents"];
 const volunteersKey = ["civrescue", "volunteers"];
 const assignmentsKey = ["civrescue", "assignments"];
+const missingPersonsKey = ["civrescue", "missing_persons"];
 
 export function useCivRescueData() {
   const queryClient = useQueryClient();
@@ -19,42 +14,53 @@ export function useCivRescueData() {
   const incidents = useQuery({
     queryKey: incidentsKey,
     queryFn: () => civrescueApi.getIncidents() as Promise<Incident[]>,
+    refetchInterval: 5000,
   });
 
   const volunteers = useQuery({
     queryKey: volunteersKey,
     queryFn: () => civrescueApi.getVolunteers() as Promise<Volunteer[]>,
+    refetchInterval: 10000,
   });
 
   const assignments = useQuery({
     queryKey: assignmentsKey,
     queryFn: () => civrescueApi.getAssignments() as Promise<Assignment[]>,
+    refetchInterval: 5000,
+  });
+
+  const missingPersons = useQuery({
+    queryKey: missingPersonsKey,
+    queryFn: () => civrescueApi.getMissingPersons() as Promise<MissingPerson[]>,
+    refetchInterval: 10000,
   });
 
   const lastSync = React.useMemo(() => {
-    const latest = Math.max(incidents.dataUpdatedAt || 0, volunteers.dataUpdatedAt || 0, assignments.dataUpdatedAt || 0);
+    const latest = Math.max(
+      incidents.dataUpdatedAt || 0,
+      volunteers.dataUpdatedAt || 0,
+      assignments.dataUpdatedAt || 0,
+      missingPersons.dataUpdatedAt || 0
+    );
     return latest > 0 ? new Date(latest) : null;
-  }, [assignments.dataUpdatedAt, incidents.dataUpdatedAt, volunteers.dataUpdatedAt]);
+  }, [assignments.dataUpdatedAt, incidents.dataUpdatedAt, volunteers.dataUpdatedAt, missingPersons.dataUpdatedAt]);
 
   React.useEffect(() => {
-    const channel = supabase
-      .channel("civrescue-live")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "civrescue_events" }, () => {
-        queryClient.invalidateQueries({ queryKey: incidentsKey });
-        queryClient.invalidateQueries({ queryKey: volunteersKey });
-        queryClient.invalidateQueries({ queryKey: assignmentsKey });
-      })
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    // Relying on `refetchInterval` in React Query instead of Supabase Realtime now.
+    // The query interval natively hooks into React suspense and lifecycle cleanly.
   }, [queryClient]);
 
   const createIncident = useMutation({
     mutationFn: (payload: ReportIncidentValues) => civrescueApi.createIncident(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: incidentsKey });
+    },
+  });
+
+  const createVolunteer = useMutation({
+    mutationFn: (payload: { full_name: string; phone: string; district: string; skills: string[] }) => civrescueApi.createVolunteer(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: volunteersKey });
     },
   });
 
@@ -68,7 +74,7 @@ export function useCivRescueData() {
   });
 
   const updateAssignmentStatus = useMutation({
-    mutationFn: ({ assignmentId, status, volunteerId }: { assignmentId: string; status: Enums<"assignment_status">; volunteerId: string }) =>
+    mutationFn: ({ assignmentId, status, volunteerId }: { assignmentId: string; status: AssignmentStatus; volunteerId: string }) =>
       civrescueApi.updateAssignmentStatus({ assignmentId, status, volunteerId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: assignmentsKey });
@@ -77,10 +83,30 @@ export function useCivRescueData() {
   });
 
   const updateIncidentStatus = useMutation({
-    mutationFn: ({ incidentId, status }: { incidentId: string; status: Enums<"incident_status"> }) =>
+    mutationFn: ({ incidentId, status }: { incidentId: string; status: IncidentStatus }) =>
       civrescueApi.updateIncidentStatus({ incidentId, status }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: incidentsKey });
+    },
+  });
+
+  const createMissingPerson = useMutation({
+    mutationFn: (payload: {
+      full_name: string;
+      age: number;
+      last_seen_location: string;
+      contact_number: string;
+    }) => civrescueApi.createMissingPerson(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: missingPersonsKey });
+    },
+  });
+
+  const updateMissingPersonStatus = useMutation({
+    mutationFn: ({ personId, status }: { personId: string; status: "missing" | "found" }) =>
+      civrescueApi.updateMissingPersonStatus({ personId, status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: missingPersonsKey });
     },
   });
 
@@ -88,10 +114,14 @@ export function useCivRescueData() {
     incidents,
     volunteers,
     assignments,
+    missingPersons,
     lastSync,
     createIncident,
+    createVolunteer,
     createAssignment,
     updateAssignmentStatus,
     updateIncidentStatus,
+    createMissingPerson,
+    updateMissingPersonStatus,
   };
 }

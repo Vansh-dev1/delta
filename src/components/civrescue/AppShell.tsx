@@ -1,5 +1,5 @@
-import { Activity, AlertTriangle, ClipboardCheck, HeartHandshake, MapPinned } from "lucide-react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Activity, AlertTriangle, HeartHandshake, MapPinned, Users, LogOut } from "lucide-react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Sidebar,
   SidebarContent,
@@ -21,21 +21,32 @@ const navItems = [
   { title: "Live Map", url: "/live-map", icon: MapPinned },
   { title: "Report Incident", url: "/report-incident", icon: AlertTriangle },
   { title: "Volunteers", url: "/volunteers", icon: HeartHandshake },
+  { title: "Missing Persons", url: "/missing-persons", icon: Users },
 ];
 
 function CivRescueSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const isAdmin = sessionStorage.getItem("adminSession") === "true";
+  const isUser = !!sessionStorage.getItem("reporterSession");
+  const isAuthenticated = isAdmin || isUser;
+
+  const filteredNavItems = isAuthenticated ? navItems : navItems.filter(item => item.url === "/report-incident");
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel className="text-sidebar-foreground">CivRescue Ops</SidebarGroupLabel>
+          <SidebarGroupLabel className="flex items-center gap-2 text-sidebar-foreground font-semibold py-4">
+            <img src="/favicon.png" alt="CivRescue Logo" className="h-5 w-5 rounded object-cover shadow-sm bg-black/20" />
+            <span className="tracking-wide">CivRescue</span>
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => {
+              {filteredNavItems.map((item) => {
                 const active = location.pathname === item.url;
                 return (
                   <SidebarMenuItem key={item.title}>
@@ -61,15 +72,31 @@ function CivRescueSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      {isAuthenticated && (
+        <div className="mt-auto p-4 border-t border-sidebar-border">
+          <SidebarMenuButton 
+            onClick={() => {
+              sessionStorage.removeItem("adminSession");
+              sessionStorage.removeItem("reporterSession");
+              navigate("/login");
+            }}
+            className="text-red-400 hover:text-red-300 hover:bg-red-950/20 w-full"
+          >
+           <LogOut className="h-4 w-4 mr-2" />
+           {!collapsed && <span>Sign Out</span>}
+          </SidebarMenuButton>
+        </div>
+      )}
     </Sidebar>
   );
 }
 
 function ShellFrame() {
-  const { incidents, volunteers, assignments, lastSync } = useCivRescue();
+  const { incidents, volunteers, assignments, missingPersons, lastSync } = useCivRescue();
   const activeIncidents = incidents.data?.filter((item) => item.status === "active").length ?? 0;
   const availableVolunteers = volunteers.data?.filter((item) => item.availability === "available").length ?? 0;
   const openAssignments = assignments.data?.filter((item) => item.status !== "completed").length ?? 0;
+  const activeMissing = missingPersons.data?.filter((item) => item.status === "missing").length ?? 0;
 
   return (
     <SidebarProvider defaultOpen className="min-h-screen w-full bg-background">
@@ -85,6 +112,7 @@ function ShellFrame() {
               <span>Active Incidents: {activeIncidents}</span>
               <span>Available Volunteers: {availableVolunteers}</span>
               <span>Open Assignments: {openAssignments}</span>
+              <span>Missing Persons: {activeMissing}</span>
               <span>Last Sync: {lastSync ? lastSync.toLocaleTimeString() : "--"}</span>
             </div>
           </div>

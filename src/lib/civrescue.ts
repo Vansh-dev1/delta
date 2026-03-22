@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Enums } from "@/integrations/supabase/types";
+
 
 export const gujaratDistricts = [
   "Ahmedabad",
@@ -18,9 +18,9 @@ export const gujaratDistricts = [
 
 export const incidentTypeOptions = ["Flood", "Earthquake", "Cyclone", "Heatwave", "Fire", "Landslide"] as const;
 
-export const assignmentStatusOptions: Enums<"assignment_status">[] = ["assigned", "en_route", "on_site", "completed"];
+export const assignmentStatusOptions = ["dispatched", "on_scene", "completed", "recalled"] as const;
 
-export const severityWeights: Record<Enums<"incident_severity">, number> = {
+export const severityWeights: Record<string, number> = {
   critical: 50,
   high: 35,
   medium: 20,
@@ -56,7 +56,7 @@ export const calculatePriorityScore = ({
   severity,
   affectedEstimate,
 }: {
-  severity: Enums<"incident_severity">;
+  severity: "low" | "medium" | "high" | "critical";
   affectedEstimate: number;
 }) => {
   const affectedWeight = Math.min(40, Math.floor(affectedEstimate / 25));

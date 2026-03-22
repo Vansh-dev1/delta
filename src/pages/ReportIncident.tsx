@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useCivRescue } from "@/components/civrescue/CivRescueProvider";
@@ -20,6 +22,8 @@ import { incidentTypeOptions, reportIncidentSchema, ReportIncidentValues } from 
 
 export default function ReportIncidentPage() {
   const { createIncident } = useCivRescue();
+  const [isLocating, setIsLocating] = useState(true);
+
   const form = useForm<ReportIncidentValues>({
     resolver: zodResolver(reportIncidentSchema),
     defaultValues: {
@@ -27,9 +31,41 @@ export default function ReportIncidentPage() {
       location: "",
       description: "",
       affectedEstimate: 0,
-      reporterPhone: "",
+      reporterPhone: sessionStorage.getItem("reporterSession") || "",
     },
   });
+
+  useEffect(() => {
+    setIsLocating(true);
+    if (!navigator.geolocation) {
+      toast({ variant: "destructive", title: "Geolocation Unavailable", description: "Please enter your location manually." });
+      setIsLocating(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
+          );
+          const data = await res.json();
+          form.setValue("location", data.display_name || `Lat: ${latitude}, Lng: ${longitude}`);
+        } catch (e) {
+          form.setValue("location", `Lat: ${pos.coords.latitude}, Lng: ${pos.coords.longitude}`);
+        } finally {
+          setIsLocating(false);
+        }
+      },
+      (err) => {
+        toast({ variant: "destructive", title: "Live Location Failed", description: "We could not access your device's GPS. Please type your location manually." });
+        form.setValue("location", "");
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 4000 }
+    );
+  }, [form]);
 
   const onSubmit = (values: ReportIncidentValues) => {
     createIncident.mutate(values, {
@@ -52,8 +88,8 @@ export default function ReportIncidentPage() {
   };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-      <Card className="border-border/80 bg-card/90">
+    <div className="grid gap-6 xl:grid-cols-[1.3fr_0.7fr] items-start">
+      <Card className="border-border/80 bg-card/90 shadow-sm">
         <CardHeader>
           <CardTitle className="text-xl">Report Emergency Incident</CardTitle>
         </CardHeader>
@@ -84,8 +120,15 @@ export default function ReportIncidentPage() {
                   <FormItem>
                     <FormLabel>Location</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="e.g. Near Civil Hospital, Ahmedabad" />
+                      <Input 
+                        {...field} 
+                        disabled={isLocating}
+                        placeholder={isLocating ? "Detecting live location..." : "Enter specific address or landmark"} 
+                      />
                     </FormControl>
+                    <FormDescription>
+                      {isLocating ? "Acquiring GPS coordinates..." : "Live location automatically detected or entered."}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -130,17 +173,23 @@ export default function ReportIncidentPage() {
                 />
               </div>
 
-              <Button type="submit" disabled={createIncident.isPending}>
-                {createIncident.isPending ? "Analyzing & Publishing..." : "Publish Incident"}
+              <Button type="submit" disabled={createIncident.isPending || isLocating}>
+                {createIncident.isPending ? "Analyzing & Publishing..." : isLocating ? "Acquiring Location..." : "Publish Incident"}
               </Button>
             </form>
           </Form>
         </CardContent>
       </Card>
 
-      <Card className="border-border/80 bg-card/90">
+      <Card className="border-primary/20 bg-gradient-to-br from-card/90 to-primary/5 shadow-[0_0_20px_rgba(14,165,233,0.05)] relative overflow-hidden backdrop-blur">
+        <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
+          <Sparkles className="w-32 h-32 text-primary" />
+        </div>
         <CardHeader>
-          <CardTitle className="text-xl">AI Triage</CardTitle>
+          <CardTitle className="text-xl flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
+            AI Triage Analysis
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm text-muted-foreground">
           <p>

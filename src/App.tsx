@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,7 +10,16 @@ import Index from "./pages/Index.tsx";
 import LiveMapPage from "./pages/LiveMap";
 import ReportIncidentPage from "./pages/ReportIncident";
 import VolunteersPage from "./pages/Volunteers";
+import MissingPersonsPage from "./pages/MissingPersons";
+import Login from "./pages/Login";
 import NotFound from "./pages/NotFound.tsx";
+
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const isAdmin = sessionStorage.getItem("adminSession") === "true";
+  const isUser = !!sessionStorage.getItem("reporterSession");
+  const isAuthenticated = isAdmin || isUser;
+  return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />;
+};
 
 const queryClient = new QueryClient();
 
@@ -50,11 +59,13 @@ const App = () => (
         <BrowserRouter>
           <ScrollToTop />
           <Routes>
+            <Route path="/login" element={<Login />} />
             <Route element={<AppShell />}>
-              <Route path="/" element={<Index />} />
-              <Route path="/live-map" element={<LiveMapPage />} />
               <Route path="/report-incident" element={<ReportIncidentPage />} />
-              <Route path="/volunteers" element={<VolunteersPage />} />
+              <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+              <Route path="/live-map" element={<ProtectedRoute><LiveMapPage /></ProtectedRoute>} />
+              <Route path="/volunteers" element={<ProtectedRoute><VolunteersPage /></ProtectedRoute>} />
+              <Route path="/missing-persons" element={<ProtectedRoute><MissingPersonsPage /></ProtectedRoute>} />
             </Route>
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

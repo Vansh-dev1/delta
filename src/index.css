@@ -124,3 +124,15 @@ All colors MUST be HSL.
     background-size: 28px 28px;
   }
 }
+
+@layer components {
+  .leaflet-tooltip.custom-leaflet-tooltip {
+    @apply bg-card border-border/60 shadow-xl text-foreground rounded-lg p-0 overflow-hidden;
+  }
+  .leaflet-tooltip-top.custom-leaflet-tooltip::before {
+    @apply border-t-border/60;
+  }
+  .leaflet-tooltip-bottom.custom-leaflet-tooltip::before {
+    @apply border-b-border/60;
+  }
+}
